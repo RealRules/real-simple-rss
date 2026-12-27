@@ -33,11 +33,18 @@ if (PHP_VERSION_ID < 80400) {
  * Configuration
  * ---------------------------------------------------------------------- */
 
+/**
+ * Absolute path to the generated config.php.
+ */
 function config_path(): string
 {
     return APP_ROOT . '/config.php';
 }
 
+/**
+ * Load config.php once and return it as an array, or null when it is missing
+ * or does not return an array.
+ */
 function app_config(): ?array
 {
     static $cfg = null;
@@ -55,12 +62,18 @@ function app_config(): ?array
     return $cfg;
 }
 
+/**
+ * Whether config.php exists and marks the application as installed.
+ */
 function is_installed(): bool
 {
     $cfg = app_config();
     return $cfg !== null && !empty($cfg['installed']);
 }
 
+/**
+ * Configured application name, or the product default.
+ */
 function app_name(): string
 {
     $cfg = app_config();
@@ -79,6 +92,9 @@ function asset_url(string $path): string
  * Database
  * ---------------------------------------------------------------------- */
 
+/**
+ * Return the shared PDO connection, created lazily once per request.
+ */
 function db(): PDO
 {
     static $pdo = null;
@@ -120,6 +136,10 @@ function db_connect(string $host, string $port, string $name, string $user, stri
  * Sessions, authentication and CSRF
  * ---------------------------------------------------------------------- */
 
+/**
+ * Whether the request arrived over HTTPS, directly or via a trusted proxy
+ * listed in the config's trusted_proxies setting.
+ */
 function is_https(): bool
 {
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
@@ -140,12 +160,18 @@ function is_https(): bool
     return false;
 }
 
+/**
+ * Client IP address from REMOTE_ADDR; forwarded headers are not trusted.
+ */
 function client_ip(): string
 {
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     return filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '0.0.0.0';
 }
 
+/**
+ * Per-request nonce for the inline script allowed by the Content-Security-Policy.
+ */
 function csp_nonce(): string
 {
     static $nonce = null;
@@ -155,6 +181,10 @@ function csp_nonce(): string
     return $nonce;
 }
 
+/**
+ * Send hardening response headers: CSP, nosniff, frame denial, referrer
+ * policy, permissions policy and HSTS when serving over HTTPS.
+ */
 function send_security_headers(): void
 {
     if (headers_sent()) {
@@ -174,6 +204,10 @@ function send_security_headers(): void
     }
 }
 
+/**
+ * Start the session: one-year lifetime, HttpOnly / SameSite=Lax cookie, and a
+ * dedicated app-local session directory when it is writable.
+ */
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -208,6 +242,9 @@ function start_session(): void
     session_start();
 }
 
+/**
+ * Return the session CSRF token, generating it on first use.
+ */
 function csrf_token(): string
 {
     if (empty($_SESSION['csrf'])) {
@@ -216,11 +253,18 @@ function csrf_token(): string
     return $_SESSION['csrf'];
 }
 
+/**
+ * Timing-safe check of a submitted CSRF token against the session token.
+ */
 function csrf_check(?string $token): bool
 {
     return is_string($token) && $token !== '' && hash_equals($_SESSION['csrf'] ?? '', $token);
 }
 
+/**
+ * Return the signed-in user row (id, username, email, is_admin), or null when
+ * no valid session user exists.
+ */
 function current_user(): ?array
 {
     static $user = null;
@@ -251,6 +295,10 @@ function current_user(): ?array
  * Login throttling
  * ---------------------------------------------------------------------- */
 
+/**
+ * Ensure the login_attempts table exists. Best effort: skipped quietly when
+ * the database account lacks CREATE privilege, keeping runtime DDL-free.
+ */
 function ensure_login_attempts_table(): void
 {
     static $done = false;
@@ -285,6 +333,10 @@ function ensure_login_attempts_table(): void
     }
 }
 
+/**
+ * Whether this identifier or client IP has too many recent failed logins
+ * (10 per identifier or 30 per IP within 15 minutes).
+ */
 function login_is_throttled(string $identifier): bool
 {
     try {
@@ -306,6 +358,9 @@ function login_is_throttled(string $identifier): bool
     }
 }
 
+/**
+ * Record one failed login attempt for throttling.
+ */
 function record_failed_login(string $identifier): void
 {
     try {
@@ -317,6 +372,9 @@ function record_failed_login(string $identifier): void
     }
 }
 
+/**
+ * Clear recorded login failures for an identifier after a successful login.
+ */
 function clear_login_attempts(string $identifier): void
 {
     try {
@@ -330,6 +388,9 @@ function clear_login_attempts(string $identifier): void
  * Output helpers
  * ---------------------------------------------------------------------- */
 
+/**
+ * HTML-escape a value for safe output in templates.
+ */
 function e(?string $value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -347,6 +408,9 @@ function safe_url(?string $url): string
     return $url;
 }
 
+/**
+ * Send a JSON response with the given status and stop the request.
+ */
 function json_response($data, int $status = 200): void
 {
     http_response_code($status);
@@ -357,6 +421,9 @@ function json_response($data, int $status = 200): void
     exit;
 }
 
+/**
+ * Send a JSON error response (optionally with extra fields) and stop.
+ */
 function json_error(string $message, int $status = 400, array $extra = []): void
 {
     json_response(array_merge(['error' => $message], $extra), $status);
@@ -387,6 +454,10 @@ function request_data(): array
  * HTML sanitization (XSS protection for external feed content)
  * ---------------------------------------------------------------------- */
 
+/**
+ * Sanitize untrusted feed HTML: keep whitelisted tags and attributes, drop
+ * scripts, iframes and comments, and only allow http(s) image sources.
+ */
 function sanitize_html(string $html): string
 {
     $html = trim($html);
@@ -550,6 +621,10 @@ function resolve_host_ips(string $host): array
     return array_values(array_unique($ips));
 }
 
+/**
+ * Whether an IP address is globally routable (blocks private, loopback,
+ * reserved and multicast ranges, and IPv6 forms embedding such IPv4s).
+ */
 function is_public_ip(string $ip): bool
 {
     if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
@@ -629,6 +704,10 @@ function embedded_ipv4(string $bin): ?string
     return null;
 }
 
+/**
+ * Fallback global-routability check used when FILTER_FLAG_GLOBAL_RANGE is
+ * unavailable (PHP < 8.2): NO_PRIV/NO_RES plus the extra non-global ranges.
+ */
 function is_globally_routable_fallback(string $ip): bool
 {
     if (strpos($ip, ':') !== false) {
@@ -844,6 +923,10 @@ function fetch_url(string $url, int $timeout = 20): ?string
  * Feed parsing (RSS 0.9x/2.0, RDF/RSS 1.0 and Atom)
  * ---------------------------------------------------------------------- */
 
+/**
+ * Normalize a feed date to "Y-m-d H:i:s" (server timezone), or null when the
+ * value is empty or unparseable.
+ */
 function normalize_date(?string $value): ?string
 {
     $value = trim((string)$value);
@@ -869,6 +952,9 @@ function normalize_date(?string $value): ?string
     return date('Y-m-d H:i:s', $ts);
 }
 
+/**
+ * Trimmed text content of a SimpleXML node, or '' when the node is missing.
+ */
 function text_of(?SimpleXMLElement $node): string
 {
     if ($node === null) {
@@ -877,6 +963,11 @@ function text_of(?SimpleXMLElement $node): string
     return trim((string)$node);
 }
 
+/**
+ * Parse an RSS 2.0, RDF/RSS 1.0 or Atom document into
+ * ['title', 'site_url', 'items' => [['guid', 'title', 'url', 'content',
+ * 'author', 'pub_date'], ...]].
+ */
 function parse_feed(string $xml): array
 {
     $previous = libxml_use_internal_errors(true);
@@ -1209,6 +1300,10 @@ function resolve_url(string $base, string $relative): string
  * Post persistence
  * ---------------------------------------------------------------------- */
 
+/**
+ * Insert new posts for a feed, deduplicated by guid within the feed. Returns
+ * the number of newly inserted posts.
+ */
 function store_posts(int $feedId, array $items): int
 {
     if (!$items) {
@@ -1262,6 +1357,11 @@ function store_posts(int $feedId, array $items): int
     return $newCount;
 }
 
+/**
+ * Fetch a feed, store new posts and update its title, site URL and status.
+ * Returns ['new' => int, 'title' => string]; throws when the feed cannot be
+ * fetched.
+ */
 function refresh_feed(int $feedId): array
 {
     $stmt = db()->prepare('SELECT * FROM feeds WHERE id = ?');
@@ -1297,6 +1397,10 @@ function refresh_feed(int $feedId): array
  * OPML helpers
  * ---------------------------------------------------------------------- */
 
+/**
+ * Extract feed subscriptions from an OPML document as
+ * ['title', 'feed_url', 'site_url'] entries (nested outlines supported).
+ */
 function parse_opml(string $xml): array
 {
     $previous = libxml_use_internal_errors(true);
@@ -1341,6 +1445,9 @@ function parse_opml(string $xml): array
     return $feeds;
 }
 
+/**
+ * Build an OPML 2.0 document from feed rows (title, feed_url, site_url).
+ */
 function build_opml(array $feeds): string
 {
     $doc = new DOMDocument('1.0', 'UTF-8');
@@ -1378,6 +1485,10 @@ function build_opml(array $feeds): string
  * Settings
  * ---------------------------------------------------------------------- */
 
+/**
+ * Read a settings value, returning $default when it is absent or the settings
+ * table cannot be queried.
+ */
 function get_setting(string $key, ?string $default = null): ?string
 {
     try {
@@ -1390,6 +1501,9 @@ function get_setting(string $key, ?string $default = null): ?string
     return $value === false ? $default : (string)$value;
 }
 
+/**
+ * Insert or update a settings value.
+ */
 function set_setting(string $key, string $value): void
 {
     $stmt = db()->prepare(

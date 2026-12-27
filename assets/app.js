@@ -4,10 +4,12 @@
     /* --------------------------------------------------------------- Dom */
 
     class Dom {
+        /** Query a single element by CSS selector. */
         static query(selector) {
             return document.querySelector(selector);
         }
 
+        /** Escape a value for safe interpolation into HTML. */
         static escape(value) {
             return String(value == null ? '' : value)
                 .replace(/&/g, '&amp;')
@@ -17,6 +19,7 @@
                 .replace(/'/g, '&#39;');
         }
 
+        /** Clamp a number to the inclusive range [min, max]. */
         static clamp(value, min, max) {
             return Math.max(min, Math.min(max, value));
         }
@@ -25,6 +28,7 @@
     /* ------------------------------------------------------------ Format */
 
     class Format {
+        /** Compact date for list rows: time if today, month/day otherwise (with year when different). */
         static shortDate(value) {
             if (!value) {
                 return '';
@@ -44,6 +48,7 @@
             return date.toLocaleDateString([], opts);
         }
 
+        /** Full localized date for the article header. */
         static fullDate(value) {
             if (!value) {
                 return '';
@@ -52,6 +57,7 @@
             return isNaN(date.getTime()) ? String(value) : date.toLocaleString();
         }
 
+        /** Mask the token query parameter of a URL until the user reveals it. */
         static maskToken(value) {
             return String(value).replace(/([?&]token=)[^&\s]*/, '$1\u2022\u2022\u2022\u2022\u2022\u2022');
         }
@@ -68,6 +74,7 @@
     };
 
     class Icons {
+        /** Inline SVG markup for a named icon. */
         static svg(name) {
             return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" ' +
                 'stroke-linecap="round" stroke-linejoin="round">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -77,6 +84,7 @@
     /* ----------------------------------------------------------- Favicon */
 
     class Favicon {
+        /** HTML for a feed's favicon: the site's icon over a letter fallback. */
         static html(feed) {
             const letter = (feed.title || '?').trim().charAt(0).toUpperCase() || '?';
             const source = feed.site_url || feed.feed_url || '';
@@ -96,6 +104,7 @@
                 '</span>';
         }
 
+        /** Remove favicon images that fail to load within the given scope. */
         static wire(scope) {
             scope.querySelectorAll('.feed-favicon img').forEach(function (img) {
                 img.addEventListener('error', function () { img.remove(); });
@@ -109,11 +118,13 @@
     /* --------------------------------------------------------------- Api */
 
     class Api {
+        /** Create an API client for api.php with the given CSRF token and base URL. */
         constructor(csrf, baseUrl) {
             this.csrf = csrf || '';
             this.baseUrl = baseUrl;
         }
 
+        /** Map an API error code to a human-readable message. */
         static humanizeError(code) {
             const map = {
                 unauthorized: 'Your session expired. Please sign in again.',
@@ -139,6 +150,7 @@
             return code.replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); });
         }
 
+        /** Send an API request (GET by default); throws an Error with a readable message on failure. */
         async request(action, options) {
             const opts = options || {};
             const method = opts.method || 'GET';
@@ -197,14 +209,17 @@
             return data;
         }
 
+        /** GET a read-only API action. */
         get(action, params) {
             return this.request(action, { params: params });
         }
 
+        /** POST a JSON API action. */
         post(action, body) {
             return this.request(action, { method: 'POST', body: body });
         }
 
+        /** POST a multipart form API action (e.g. OPML import). */
         postForm(action, form) {
             return this.request(action, { method: 'POST', form: form });
         }
@@ -213,10 +228,12 @@
     /* ----------------------------------------------------------- Toaster */
 
     class Toaster {
+        /** Create a toaster that appends toast elements to the given container. */
         constructor(root) {
             this.root = root;
         }
 
+        /** Show a toast message; errors stay visible longer than other types. */
         show(message, type) {
             const el = document.createElement('div');
             el.className = 'toast ' + (type || '');
@@ -235,23 +252,27 @@
     /* ------------------------------------------------------ ModalManager */
 
     class ModalManager {
+        /** Manage a modal overlay element and its content box. */
         constructor(root, box) {
             this.root = root;
             this.box = box;
         }
 
+        /** Render HTML into the modal and show it; wide enables the wider layout. */
         open(html, wide) {
             this.box.innerHTML = html;
             this.box.className = 'modal' + (wide ? ' wide' : '');
             this.root.hidden = false;
         }
 
+        /** Hide the modal and clear its content. */
         close() {
             this.root.hidden = true;
             this.box.innerHTML = '';
             this.box.className = 'modal';
         }
 
+        /** Show a confirmation dialog; resolves true when confirmed, false when cancelled. */
         confirm(options) {
             const title = options.title;
             const message = options.message;
@@ -272,6 +293,7 @@
             });
         }
 
+        /** Show a single-field prompt; resolves the trimmed value, or null when cancelled. */
         prompt(options) {
             const title = options.title;
             const label = options.label;
@@ -308,12 +330,14 @@
     /* ------------------------------------------------------ ColumnResizer */
 
     class ColumnResizer {
+        /** Drag-resizable column widths persisted in localStorage under storageKey. */
         constructor(root, storageKey, limits) {
             this.root = root;
             this.storageKey = storageKey;
             this.limits = limits;
         }
 
+        /** Restore saved column widths from localStorage. */
         restore() {
             try {
                 const saved = JSON.parse(localStorage.getItem(this.storageKey) || 'null');
@@ -329,6 +353,7 @@
             } catch (e) { /* Storage unavailable. */ }
         }
 
+        /** Persist the current column widths to localStorage. */
         save() {
             try {
                 const styles = getComputedStyle(this.root);
@@ -339,6 +364,7 @@
             } catch (e) { /* Storage unavailable. */ }
         }
 
+        /** Bind drag handling to each .resizer handle (disabled on narrow screens). */
         attach() {
             document.querySelectorAll('.resizer').forEach((handle) => {
                 handle.addEventListener('mousedown', (e) => {
@@ -376,6 +402,7 @@
     /* ------------------------------------------------------------- Store */
 
     class Store {
+        /** In-memory UI state: feeds, posts, selection and paging flags. */
         constructor() {
             this.feeds = [];
             this.totals = { unread: 0, total: 0 };
@@ -389,14 +416,17 @@
             this.hasMore = false;
         }
 
+        /** Find a loaded feed by id. */
         feed(id) {
             return this.feeds.find(function (f) { return f.id === id; });
         }
 
+        /** Find a loaded post by id. */
         post(id) {
             return this.posts.find(function (p) { return p.id === id; });
         }
 
+        /** Adjust a feed's unread counter and the overall total by delta (never below zero). */
         adjustUnread(feedId, delta) {
             const feed = this.feed(feedId);
             if (feed) {
@@ -409,6 +439,7 @@
     /* --------------------------------------------------------- ReaderApp */
 
     class ReaderApp {
+        /** Create the UI components and API client from the embedded window.RSRSS config. */
         constructor(config) {
             this.config = config || {};
             this.api = new Api(this.config.csrf, document.baseURI);
@@ -423,10 +454,12 @@
             });
         }
 
+        /** Restore saved column widths before first render. */
         restoreWidths() {
             this.resizer.restore();
         }
 
+        /** Wire events and load the initial feeds and posts. */
         init() {
             this.resizer.attach();
             this.wire();
@@ -444,6 +477,7 @@
 
         /* ------------------------------------------------------- Wiring */
 
+        /** Bind all static DOM controls to their handlers. */
         wire() {
             Dom.query('#addFeedBtn').addEventListener('click', () => this.openAddFeed());
             Dom.query('#importBtn').addEventListener('click', () => Dom.query('#opmlFile').click());
@@ -539,10 +573,12 @@
             });
         }
 
+        /** Switch the mobile layout between the feeds, list and article views. */
         setView(view) {
             document.body.dataset.view = view;
         }
 
+        /** Close the user dropdown menu. */
         closeMenus() {
             const dropdown = document.getElementById('userDropdown');
             if (dropdown) {
@@ -550,10 +586,12 @@
             }
         }
 
+        /** Show a toast message. */
         toast(message, type) {
             this.toaster.show(message, type);
         }
 
+        /** Short version string for the admin panel and cron info modal. */
         versionLine() {
             const name = this.config.appName || 'Real Simple RSS';
             const version = this.config.version || '';
@@ -563,6 +601,7 @@
 
         /* --------------------------------------------------- Secret reveal */
 
+        /** Wire a Show/Hide button that swaps masked text for the full value. */
         revealToggle(box, blockId, buttonId, masked, full) {
             const block = box.querySelector('#' + blockId);
             const btn = box.querySelector('#' + buttonId);
@@ -576,6 +615,7 @@
 
         /* ------------------------------------------------------- Loading */
 
+        /** Load the user's feeds and totals from the API and render the sidebar. */
         loadFeeds() {
             return this.api.get('get_feeds').then((data) => {
                 this.store.feeds = data.feeds;
@@ -588,6 +628,7 @@
             });
         }
 
+        /** Load posts: reset=true replaces the list with page 1; false appends the next page (infinite scroll). */
         loadPosts(reset = true) {
             const store = this.store;
             if (!reset) {
@@ -651,6 +692,7 @@
             });
         }
 
+        /** Fetch the next page when the list is scrolled near its bottom (or is too short to scroll). */
         maybeLoadMore() {
             const store = this.store;
             if (!store.hasMore || store.loadingPosts || store.loadingMore) {
@@ -667,6 +709,7 @@
             }
         }
 
+        /** Reload feeds and posts, and refresh the open article if any. */
         refreshAll() {
             return this.loadFeeds().then(() => this.loadPosts()).then(() => {
                 if (this.store.postId) {
@@ -681,6 +724,7 @@
 
         /* ---------------------------------------------------- Selection */
 
+        /** Select a feed (0 = all items), clear the open article and load the first page. */
         selectFeed(feedId) {
             this.store.feedId = feedId;
             this.store.postId = null;
@@ -692,6 +736,7 @@
             this.loadPosts();
         }
 
+        /** Open a post, auto-mark it read, and roll back the optimistic update if the write fails. */
         selectPost(postId) {
             const item = this.store.post(postId);
             const wasUnread = item && !item.is_read;
@@ -736,6 +781,7 @@
             }).catch((e) => this.toast(e.message, 'error'));
         }
 
+        /** Flip a post's read state via the API and update counters on success. */
         toggleRead(post) {
             const newRead = post.is_read ? 0 : 1;
             return this.api.post('mark_read', { post_id: post.id, read: newRead }).then(() => {
@@ -759,6 +805,7 @@
 
         /* ----------------------------------------------------- Rendering */
 
+        /** Render the sidebar feed list grouped into sections. */
         renderFeeds() {
             const el = Dom.query('#feedList');
             if (!this.store.feeds.length) {
@@ -805,6 +852,7 @@
             Favicon.wire(el);
         }
 
+        /** HTML for one sidebar row (a feed, or the "All items" row when isAll is true). */
         feedRow(feed, isAll) {
             const unread = feed.unread || 0;
             let classes = 'feed-item';
@@ -827,6 +875,7 @@
                 '</div>';
         }
 
+        /** Render the selected feed's quick action buttons in the list header. */
         renderListActions() {
             const container = Dom.query('#listActions');
             if (!container) {
@@ -853,6 +902,7 @@
             });
         }
 
+        /** Update the list title and feed actions for the current selection. */
         updateListTitle() {
             let title = 'All items';
             if (this.store.feedId > 0) {
@@ -863,6 +913,7 @@
             this.renderListActions();
         }
 
+        /** Render the post list: empty state, spinner, items and loading-more row. */
         renderPosts() {
             const el = Dom.query('#postList');
             if (this.store.loadingPosts) {
@@ -903,6 +954,7 @@
             });
         }
 
+        /** Render the selected article in the reading pane. */
         renderArticle() {
             const body = Dom.query('#articleBody');
             const post = this.store.currentPost;
@@ -931,6 +983,7 @@
             this.updateArticleButtons();
         }
 
+        /** Enable/disable and relabel the article toolbar buttons for the current post. */
         updateArticleButtons() {
             const post = this.store.currentPost;
             const external = Dom.query('#openExternalBtn');
@@ -954,6 +1007,7 @@
 
         /* ------------------------------------------------ Feed actions */
 
+        /** Run a feed quick action: mark read/unread, refresh, edit or delete. */
         handleFeedAction(act, feed) {
             if (act === 'read' || act === 'unread') {
                 const read = act === 'read';
@@ -1018,6 +1072,7 @@
 
         /* --------------------------------------------------- Add / OPML */
 
+        /** Open the "Add feed" dialog and submit to add_feed. */
         openAddFeed() {
             this.modal.open(
                 '<h2>Add feed</h2>' +
@@ -1063,6 +1118,7 @@
             });
         }
 
+        /** Open the "Edit feed" dialog and submit to update_feed. */
         openEditFeed(feed) {
             this.modal.open(
                 '<h2>Edit feed</h2>' +
@@ -1109,6 +1165,7 @@
             });
         }
 
+        /** Upload an OPML file to import_opml and reload afterwards. */
         importOpml(file) {
             const form = new FormData();
             form.append('opml', file);
@@ -1121,6 +1178,7 @@
 
         /* ---------------------------------------------------------- Admin */
 
+        /** Open the admin panel (loads users and settings first). */
         openAdmin() {
             this.modal.open('<h2>Admin panel</h2><p class="modal-sub">Loading&hellip;</p>', true);
             Promise.all([this.api.get('get_users'), this.api.get('get_settings')]).then((results) => {
@@ -1131,6 +1189,7 @@
             });
         }
 
+        /** Render the admin panel: user table, retention setting and cron URL. */
         renderAdmin(users, settings) {
             const me = this.config.user || {};
             const rows = users.map((u) => {
@@ -1211,6 +1270,7 @@
             };
         }
 
+        /** Render the create/edit user form inside the admin panel. */
         renderUserForm(user) {
             const isNew = !user;
             this.modal.open(
@@ -1249,6 +1309,7 @@
 
         /* -------------------------------------------------- Account / cron */
 
+        /** Open the change-password dialog. */
         openAccount() {
             const me = this.config.user || {};
             this.modal.open(
@@ -1275,6 +1336,7 @@
             };
         }
 
+        /** Open the feed-synchronization modal with crontab and web cron instructions. */
         openCronInfo() {
             const url = new URL(this.config.cronUrl, location.href).href;
             const masked = Format.maskToken(url);

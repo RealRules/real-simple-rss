@@ -139,6 +139,9 @@ try {
  * Actions
  * ---------------------------------------------------------------------- */
 
+/**
+ * Reject the request with 403 unless the current user is an administrator.
+ */
 function require_admin(bool $isAdmin): void
 {
     if (!$isAdmin) {
@@ -146,6 +149,10 @@ function require_admin(bool $isAdmin): void
     }
 }
 
+/**
+ * List the current user's feeds with unread/total counts, last-post date and
+ * inactivity flag, plus overall totals.
+ */
 function action_get_feeds(int $userId): void
 {
     $stmt = db()->prepare(
@@ -188,6 +195,10 @@ function action_get_feeds(int $userId): void
     ]);
 }
 
+/**
+ * List the user's posts, newest first, optionally filtered by feed or unread
+ * state. Supports offset paging and keyset paging via before_date + before_id.
+ */
 function action_get_posts(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -244,6 +255,9 @@ function action_get_posts(int $userId, array $input): void
     json_response(['posts' => $posts]);
 }
 
+/**
+ * Return one post with feed metadata and sanitized HTML content.
+ */
 function action_get_post(int $userId, array $input): void
 {
     $postId = (int)($input['post_id'] ?? 0);
@@ -271,6 +285,10 @@ function action_get_post(int $userId, array $input): void
     json_response(['post' => $post]);
 }
 
+/**
+ * Discover and subscribe to a feed from a site or feed URL, then attempt an
+ * initial fetch. Fails with 409 when already subscribed.
+ */
 function action_add_feed(int $userId, array $input): void
 {
     $url = trim((string)($input['url'] ?? ''));
@@ -307,6 +325,9 @@ function action_add_feed(int $userId, array $input): void
     json_response(['ok' => true, 'feed_id' => $feedId, 'new' => $new]);
 }
 
+/**
+ * Delete one of the user's feeds; its posts cascade via the foreign key.
+ */
 function action_remove_feed(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -318,6 +339,9 @@ function action_remove_feed(int $userId, array $input): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Rename one of the user's feeds without touching its URL.
+ */
 function action_rename_feed(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -333,6 +357,10 @@ function action_rename_feed(int $userId, array $input): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Update a feed's title and URL. When the URL changes, the cached site URL is
+ * cleared and the feed is fetched again.
+ */
 function action_update_feed(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -378,6 +406,9 @@ function action_update_feed(int $userId, array $input): void
     json_response(['ok' => true, 'new' => $new]);
 }
 
+/**
+ * Fetch one of the user's feeds now and store any new posts.
+ */
 function action_refresh_feed(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -390,6 +421,9 @@ function action_refresh_feed(int $userId, array $input): void
     json_response(['ok' => true, 'new' => (int)$result['new']]);
 }
 
+/**
+ * Mark one post read (default) or unread when read=0.
+ */
 function action_mark_read(int $userId, array $input): void
 {
     $postId = (int)($input['post_id'] ?? 0);
@@ -407,6 +441,9 @@ function action_mark_read(int $userId, array $input): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Mark every post in one feed read or unread.
+ */
 function action_mark_feed_status(int $userId, array $input): void
 {
     $feedId = (int)($input['feed_id'] ?? 0);
@@ -424,6 +461,9 @@ function action_mark_feed_status(int $userId, array $input): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Mark all of the user's posts read, across every feed.
+ */
 function action_mark_all_read(int $userId): void
 {
     $stmt = db()->prepare(
@@ -436,6 +476,10 @@ function action_mark_all_read(int $userId): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Import feeds from an uploaded OPML file (max 5 MB). Existing subscriptions
+ * are skipped; newly imported feeds are fetched once.
+ */
 function action_import_opml(int $userId): void
 {
     if (empty($_FILES['opml']) || !is_uploaded_file($_FILES['opml']['tmp_name'])) {
@@ -488,6 +532,9 @@ function action_import_opml(int $userId): void
     json_response(['ok' => true, 'imported' => $imported, 'skipped' => $skipped, 'new' => $newItems]);
 }
 
+/**
+ * Download the user's subscriptions as an OPML attachment.
+ */
 function action_export_opml(int $userId): void
 {
     $stmt = db()->prepare('SELECT title, feed_url, site_url FROM feeds WHERE user_id = ? ORDER BY title');
@@ -501,6 +548,9 @@ function action_export_opml(int $userId): void
     exit;
 }
 
+/**
+ * Change the current user's password after verifying the current one.
+ */
 function action_change_password(int $userId, array $input): void
 {
     $current = (string)($input['current_password'] ?? '');
@@ -527,6 +577,9 @@ function action_change_password(int $userId, array $input): void
     json_response(['ok' => true]);
 }
 
+/**
+ * List all users with their feed counts (admin only).
+ */
 function action_get_users(): void
 {
     $users = db()->query(
@@ -543,6 +596,9 @@ function action_get_users(): void
     json_response(['users' => $users]);
 }
 
+/**
+ * Create a user account (admin only).
+ */
 function action_create_user(array $input): void
 {
     $username = trim((string)($input['username'] ?? ''));
@@ -572,6 +628,10 @@ function action_create_user(array $input): void
     json_response(['ok' => true, 'id' => (int)db()->lastInsertId()]);
 }
 
+/**
+ * Update a user's username, email, role and optional new password (admin
+ * only). An admin cannot remove their own administrator role.
+ */
 function action_update_user(array $input, int $currentUserId): void
 {
     $id = (int)($input['id'] ?? 0);
@@ -613,6 +673,10 @@ function action_update_user(array $input, int $currentUserId): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Delete a user and (via cascade) their feeds and posts (admin only).
+ * Prevents self-deletion and removing the last administrator.
+ */
 function action_delete_user(array $input, int $currentUserId): void
 {
     $id = (int)($input['id'] ?? 0);
@@ -634,6 +698,9 @@ function action_delete_user(array $input, int $currentUserId): void
     json_response(['ok' => true]);
 }
 
+/**
+ * Return admin settings: retention days and the cron secret (admin only).
+ */
 function action_get_settings(): void
 {
     json_response([
@@ -642,6 +709,9 @@ function action_get_settings(): void
     ]);
 }
 
+/**
+ * Persist the retention setting (clamped to 0-3650 days; 0 = never purge).
+ */
 function action_save_settings(array $input): void
 {
     $retention = max(0, min(3650, (int)($input['retention_days'] ?? 0)));
