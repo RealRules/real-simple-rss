@@ -74,7 +74,7 @@ if (!$user) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in &middot; <?= e(app_name()) ?></title>
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="<?= e(asset_url('assets/app.css')) ?>">
 </head>
 <body class="login-page">
 <div class="login-card">
@@ -112,7 +112,7 @@ $cronSecret = $isAdmin ? (string)(app_config()['cron_secret'] ?? '') : '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(app_name()) ?></title>
 <meta name="csrf" content="<?= e($token) ?>">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="<?= e(asset_url('assets/app.css')) ?>">
 </head>
 <body>
 <div class="app" id="app">
@@ -199,6 +199,9 @@ $cronSecret = $isAdmin ? (string)(app_config()['cron_secret'] ?? '') : '';
 <script nonce="<?= e(csp_nonce()) ?>">
 window.RSRSS = {
     csrf: <?= json_encode($token) ?>,
+    appName: <?= json_encode(app_name()) ?>,
+    version: <?= json_encode(APP_VERSION) ?>,
+    buildDate: <?= json_encode(APP_BUILD_DATE) ?>,
     user: <?= json_encode([
         'id'       => (int)$user['id'],
         'username' => $user['username'],
@@ -208,6 +211,6 @@ window.RSRSS = {
     cronUrl: <?= json_encode('cron.php?token=' . $cronSecret) ?>
 };
 </script>
-<script src="assets/app.js"></script>
+<script src="<?= e(asset_url('assets/app.js')) ?>"></script>
 </body>
 </html>

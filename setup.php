@@ -142,7 +142,7 @@ function split_sql(string $sql): array
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Setup &middot; <?= e(app_name()) ?></title>
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="<?= e(asset_url('assets/app.css')) ?>">
 </head>
 <body class="setup-page">
 <div class="setup-card">

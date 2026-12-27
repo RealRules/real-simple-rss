@@ -8,6 +8,12 @@ declare(strict_types=1);
 
 define('APP_ROOT', __DIR__);
 
+// Application version and build date. Bump both on a release: they are shown
+// in the admin panel and cron info, sent in the feed-fetch User-Agent, and
+// appended to the frontend asset URLs to bust browser caches.
+define('APP_VERSION', '1.0.0');
+define('APP_BUILD_DATE', '2026-12-27');
+
 // This application targets PHP 8.4 or newer.
 if (PHP_VERSION_ID < 80400) {
     $rsrssVersionError = 'Real Simple RSS requires PHP 8.4 or newer; this server is running PHP ' . PHP_VERSION . '.';
@@ -59,6 +65,14 @@ function app_name(): string
 {
     $cfg = app_config();
     return $cfg['app_name'] ?? 'Real Simple RSS';
+}
+
+/**
+ * URL for a frontend asset, with a cache-busting version/date query string.
+ */
+function asset_url(string $path): string
+{
+    return $path . '?v=' . rawurlencode(APP_VERSION . '-' . APP_BUILD_DATE);
 }
 
 /* -------------------------------------------------------------------------
@@ -713,7 +727,7 @@ function http_get_once(string $url, array $target, int $timeout, int $maxBytes):
             CURLOPT_CONNECTTIMEOUT  => 10,
             CURLOPT_TIMEOUT         => $timeout,
             CURLOPT_FOLLOWLOCATION  => false,
-            CURLOPT_USERAGENT       => 'RealSimpleRSS/1.0 (+rss-reader)',
+            CURLOPT_USERAGENT       => 'RealSimpleRSS/' . APP_VERSION . ' (+rss-reader)',
             CURLOPT_SSL_VERIFYPEER  => true,
             CURLOPT_SSL_VERIFYHOST  => 2,
             CURLOPT_PROTOCOLS       => CURLPROTO_HTTP | CURLPROTO_HTTPS,
@@ -767,7 +781,7 @@ function http_get_once(string $url, array $target, int $timeout, int $maxBytes):
     $context = stream_context_create([
         'http' => [
             'timeout'         => $timeout,
-            'user_agent'      => 'RealSimpleRSS/1.0 (+rss-reader)',
+            'user_agent'      => 'RealSimpleRSS/' . APP_VERSION . ' (+rss-reader)',
             'follow_location' => 0,
             'max_redirects'   => 0,
             'ignore_errors'   => true,

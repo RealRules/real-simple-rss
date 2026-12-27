@@ -554,6 +554,13 @@
             this.toaster.show(message, type);
         }
 
+        versionLine() {
+            const name = this.config.appName || 'Real Simple RSS';
+            const version = this.config.version || '';
+            const built = this.config.buildDate ? ' (built ' + this.config.buildDate + ')' : '';
+            return name + (version ? ' ' + version : '') + built;
+        }
+
         /* --------------------------------------------------- Secret reveal */
 
         revealToggle(box, blockId, buttonId, masked, full) {
@@ -1160,6 +1167,7 @@
                 '<label>Web cron URL' +
                 '<div class="code-block" id="cronUrlBlock">' + Dom.escape(Format.maskToken(cronUrl)) + '</div></label>' +
                 '<button type="button" class="btn small" id="cronUrlReveal">Show full URL</button>' +
+                '<p class="modal-sub" style="margin-top:14px">' + Dom.escape(this.versionLine()) + '</p>' +
                 '<div class="modal-actions">' +
                 '<button class="btn" data-close>Close</button>' +
                 '<button class="btn primary" id="saveSettingsBtn">Save settings</button>' +
@@ -1279,6 +1287,7 @@
                 '<h3 class="section-label">Option 2 &mdash; web cron URL</h3>' +
                 '<div class="code-block" id="cronInfoUrlBlock">' + Dom.escape(masked) + '</div>' +
                 '<button type="button" class="btn small" id="cronInfoReveal">Show full URL</button>' +
+                '<p class="modal-sub" style="margin-top:16px">' + Dom.escape(this.versionLine()) + '</p>' +
                 '<div class="modal-actions"><button class="btn primary" data-close>Done</button></div>'
             );
             this.revealToggle(this.modal.box, 'cronInfoUrlBlock', 'cronInfoReveal', masked, url);
