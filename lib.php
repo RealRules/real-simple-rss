@@ -974,7 +974,74 @@ function parse_feed(string $xml): array
 }
 
 /**
- * Attempt to locate a feed URL, either directly or via <link rel="alternate">.
+ * Collect feed URL candidates from an HTML page, in priority order:
+ * advertised <link rel="alternate"> tags first, then anchor links whose
+ * href or text points at a feed ("subscribe via RSS"). Returns absolute
+ * URLs, deduplicated and capped at $limit.
+ */
+function feed_candidates_from_html(string $html, string $baseUrl, int $limit = 8): array
+{
+    if (trim($html) === '') {
+        return [];
+    }
+    $previous = libxml_use_internal_errors(true);
+    $doc = new DOMDocument();
+    $doc->loadHTML($html, LIBXML_NONET);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    $found = [];
+    $add = static function (string $href) use (&$found, $baseUrl, $limit): void {
+        $href = trim($href);
+        if ($href === '' || count($found) >= $limit) {
+            return;
+        }
+        if (!preg_match('#^https?://#i', $href)) {
+            if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $href)) {
+                return; // mailto:, javascript:, data: ... cannot be a feed URL
+            }
+            $href = resolve_url($baseUrl, $href);
+        }
+        $key = strtolower($href);
+        if (!isset($found[$key])) {
+            $found[$key] = $href;
+        }
+    };
+
+    foreach ($doc->getElementsByTagName('link') as $link) {
+        $type = strtolower((string)$link->getAttribute('type'));
+        $rel = strtolower((string)$link->getAttribute('rel'));
+        if ($type === '') {
+            continue;
+        }
+        $isFeed = strpos($type, 'rss') !== false
+            || strpos($type, 'atom') !== false
+            || strpos($type, 'xml') !== false;
+        if ($isFeed && ($rel === '' || strpos($rel, 'alternate') !== false)) {
+            $add((string)$link->getAttribute('href'));
+        }
+    }
+
+    foreach ($doc->getElementsByTagName('a') as $a) {
+        $href = trim((string)$a->getAttribute('href'));
+        if ($href === '') {
+            continue;
+        }
+        $path = (string)parse_url($href, PHP_URL_PATH);
+        $hrefLooksLikeFeed = preg_match('~(?:^|/)(?:feed|rss|atom)(?:\.(?:xml|rss|atom))?/?$~i', $path) === 1;
+        $textMentionsFeed = preg_match('/\b(?:rss|atom|feed)\b/i', (string)$a->textContent) === 1;
+        if ($hrefLooksLikeFeed || $textMentionsFeed) {
+            $add($href);
+        }
+    }
+
+    return array_values($found);
+}
+
+/**
+ * Attempt to locate a feed URL: the URL itself, feeds advertised via
+ * <link rel="alternate"> or visible RSS links on the page, and finally the
+ * well-known feed paths at the site root.
  */
 function discover_feed(string $url): array
 {
@@ -988,36 +1055,37 @@ function discover_feed(string $url): array
         return ['feed_url' => $url, 'title' => $parsed['title'], 'site_url' => safe_url($parsed['site_url'])];
     }
 
-    // Not a feed itself - look for an advertised feed in the HTML head.
-    $previous = libxml_use_internal_errors(true);
-    $doc = new DOMDocument();
-    $doc->loadHTML($body, LIBXML_NONET);
-    libxml_clear_errors();
-    libxml_use_internal_errors($previous);
+    $pageTitle = '';
+    if (preg_match('~<title[^>]*>(.*?)</title>~is', $body, $match)) {
+        $pageTitle = trim(html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
 
-    foreach ($doc->getElementsByTagName('link') as $link) {
-        $type = strtolower((string)$link->getAttribute('type'));
-        $rel = strtolower((string)$link->getAttribute('rel'));
-        $href = trim((string)$link->getAttribute('href'));
-        if ($href === '' || empty($type)) {
+    // Not a feed itself: candidates from the page, then well-known feed
+    // paths at the site root (Jekyll/Hugo/WordPress/Ghost conventions).
+    $candidates = feed_candidates_from_html($body, $url);
+    $parts = parse_url($url);
+    if (!empty($parts['scheme']) && !empty($parts['host'])) {
+        $root = $parts['scheme'] . '://' . $parts['host'];
+        if (!empty($parts['port'])) {
+            $root .= ':' . $parts['port'];
+        }
+        foreach (['/feed.xml', '/feed', '/rss.xml', '/rss', '/atom.xml', '/index.xml'] as $path) {
+            $probe = $root . $path;
+            if (!in_array($probe, $candidates, true)) {
+                $candidates[] = $probe;
+            }
+        }
+    }
+
+    foreach ($candidates as $candidate) {
+        $sub = fetch_url($candidate);
+        if ($sub === null) {
             continue;
         }
-        $isFeed = strpos($type, 'rss') !== false
-            || strpos($type, 'atom') !== false
-            || strpos($type, 'xml') !== false;
-        if ($isFeed && ($rel === '' || strpos($rel, 'alternate') !== false)) {
-            if (!preg_match('#^https?://#i', $href)) {
-                $href = resolve_url($url, $href);
-            }
-            $sub = fetch_url($href);
-            if ($sub === null) {
-                continue;
-            }
-            $subParsed = parse_feed($sub);
-            if (count($subParsed['items']) > 0 || $subParsed['title'] !== '') {
-                $title = $subParsed['title'] !== '' ? $subParsed['title'] : (string)$doc->getElementsByTagName('title')->item(0)?->textContent;
-                return ['feed_url' => $href, 'title' => trim($title), 'site_url' => safe_url($url)];
-            }
+        $subParsed = parse_feed($sub);
+        if (count($subParsed['items']) > 0 || $subParsed['title'] !== '') {
+            $title = $subParsed['title'] !== '' ? $subParsed['title'] : $pageTitle;
+            return ['feed_url' => $candidate, 'title' => trim($title), 'site_url' => safe_url($url)];
         }
     }
 
